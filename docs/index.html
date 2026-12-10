@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>어등산 근무표</title>
+<style>
+  :root { --green:#1f7a4d; --soft:#e7f3ec; --red:#c62f2f; --blue:#2563b8; --yellow:#ffd43b; --yellow-soft:#fff3bf; --red-soft:#ffe3e3; --line:#e3e6e4; --muted:#6b736f; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.45 -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; background:#f5f6f5; color:#1a1d1b; }
+  main { max-width:520px; margin:0 auto; padding:12px 10px 40px; }
+  button, select, input { font:inherit; color:inherit; }
+  button { cursor:pointer; border:1px solid var(--line); background:#fff; border-radius:10px; min-height:44px; padding:0 14px; }
+  select { width:100%; min-height:48px; padding:0 12px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:10px; }
+  .month { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .month h1 { font-size:20px; margin:0; }
+  .month button { width:48px; font-size:20px; }
+  .stats { display:flex; gap:8px; margin-top:8px; }
+  .stat { flex:1; border-radius:10px; padding:8px; text-align:center; }
+  .stat b { display:block; font-size:22px; }
+  .stat.house { background:var(--yellow); }
+  .stat.off { background:var(--red); color:#fff; }
+  details summary { cursor:pointer; font-weight:600; }
+  .tabs { display:flex; gap:6px; margin-bottom:8px; }
+  .tabs button { flex:1; }
+  .tabs button[aria-selected=true] { background:var(--green); border-color:var(--green); color:#fff; font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:3px; }
+  .dow { text-align:center; font-size:13px; color:var(--muted); padding:4px 0; }
+  .sat { color:var(--blue); } .sun { color:var(--red); }
+  .day { min-height:68px; padding:4px 0; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:1px; border-radius:8px; }
+  .day .num { font-size:14px; font-weight:600; }
+  .day .cnt { font-size:10px; line-height:1.25; white-space:nowrap; }
+  .day .cnt.house { color:#7a5b00; }
+  .day .cnt.off { color:var(--red); }
+  .day .tag { font-size:10px; line-height:1.25; min-height:13px; white-space:nowrap; }
+  .day .tag.sun { color:var(--red); }
+  .day.mine-house { background:var(--yellow); border-color:#d9a800; }
+  .day.mine-off { background:var(--red); border-color:var(--red); }
+  .day.mine-house span { color:#1a1d1b; }
+  .day.mine-off span { color:#fff; }
+  .day.today .num { text-decoration:underline; text-underline-offset:3px; }
+  .row { display:flex; justify-content:space-between; padding:9px 4px; border-bottom:1px solid var(--line); }
+  .row.me { background:var(--soft); font-weight:700; }
+  dialog { width:100%; max-width:520px; margin:auto auto 0; border:0; border-radius:18px 18px 0 0; padding:16px 16px calc(16px + env(safe-area-inset-bottom)); max-height:88dvh; }
+  dialog::backdrop { background:rgba(0,0,0,.4); }
+  .head { display:flex; justify-content:space-between; align-items:center; }
+  .head h2 { margin:0; font-size:19px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 14px; }
+  .chips button { min-height:36px; padding:0 11px; border-radius:18px; }
+  .chips button.house { background:var(--yellow-soft); }
+  .chips button.off { background:var(--red-soft); }
+  .chips button.sel { border:2px solid #1a1d1b; font-weight:700; }
+  #action, #house { width:100%; min-height:52px; margin:12px 0 0; font-weight:700; }
+  #house { background:var(--yellow); border-color:var(--yellow); }
+  #action { background:var(--red); border-color:var(--red); color:#fff; }
+  #action.cancel { background:#fff; color:#1a1d1b; border-color:#1a1d1b; }
+  #action:disabled, #house:disabled { opacity:.4; }
+  #msg { position:fixed; left:10px; right:10px; top:10px; max-width:500px; margin:auto; background:#222; color:#fff; padding:12px; border-radius:10px; text-align:center; border:0; }
+  #login { max-width:320px; margin:18vh auto 0; padding:0 16px; text-align:center; }
+  #login input, #login button { width:100%; min-height:48px; margin-top:10px; padding:0 12px; border:1px solid var(--line); border-radius:10px; }
+  #login button { background:var(--green); border-color:var(--green); color:#fff; font-weight:700; }
+  #loginMsg { color:var(--red); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<form id="login" hidden>
+  <h1>어등산 근무표</h1>
+  <input type="password" id="password" placeholder="비밀번호" aria-label="비밀번호" required>
+  <button id="enter">들어가기</button>
+  <p id="loginMsg" role="alert"></p>
+</form>
+<main id="app" hidden>
+  <div class="month">
+    <button id="prev" aria-label="이전 달">‹</button>
+    <h1 id="title">어등산 근무표</h1>
+    <button id="next" aria-label="다음 달">›</button>
+  </div>
+
+  <section class="card">
+    <select id="me" aria-label="내 이름"></select>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabCal" aria-selected="true">달력</button>
+    <button role="tab" id="tabList" aria-selected="false">개인별 현황</button>
+  </div>
+  <section class="card" id="calendar"><div class="grid" id="grid"></div><p id="noHoliday" hidden>이 해의 공휴일 정보가 아직 없어 토·일만 주말로 셉니다.</p></section>
+  <section class="card" id="list" hidden></section>
+</main>
+
+<dialog id="sheet">
+  <div class="head"><h2 id="dayTitle"></h2><button id="close">닫기</button></div>
+  <p id="dayInfo"></p>
+  <div class="chips" id="chips"></div>
+  <select id="who" aria-label="이름 선택"></select>
+  <button id="house"></button>
+  <button id="action"></button>
+  <div id="msgSlot"></div>
+</dialog>
+<div id="msg" role="status" hidden></div>
+
+<script>
+// 구글 Apps Script 웹 앱 주소 (…/exec). 비밀번호 없이는 아무것도 내주지 않으므로 공개돼도 된다.
+const API_URL = '';
+const $ = (id) => document.getElementById(id);
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+const pad = (n) => String(n).padStart(2, '0');
+const now = new Date();
+const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+let month = today.slice(0, 7);
+let data = null;
+let openDate = null;
+let me = localStorage.getItem('me') || '';
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+let msgTimer;
+function toast(text) {
+  const box = $('msg');
+  // 모달이 열려 있으면 그 안에 넣어야 가려지지 않는다.
+  ($('sheet').open ? $('msgSlot') : document.body).append(box);
+  box.textContent = text;
+  box.hidden = false;
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => (box.hidden = true), 2500);
+}
+
+let token = localStorage.getItem('token') || '';
+const holidaysReady = fetch('holidays.json').then((r) => r.json());
+
+// Content-Type 을 지정하지 않아야 Apps Script 가 다른 주소의 요청을 받아준다 (preflight 없음).
+async function api(body) {
+  const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ token, ...body }) });
+  const json = await res.json();
+  if (json.error === 'auth') showLogin();
+  if (json.error) throw new Error(json.error);
+  return json;
+}
+
+async function show(wanted, { members, entries }) {
+  const holidays = await holidaysReady;
+  if (wanted !== month) return;
+  const [y, m] = wanted.split('-').map(Number);
+  const days = Array.from({ length: new Date(Date.UTC(y, m, 0)).getUTCDate() }, (_, i) => {
+    const date = `${wanted}-${pad(i + 1)}`;
+    return { date, weekday: new Date(date + 'T00:00:00Z').getUTCDay(), holiday: holidays[date] || '' };
+  });
+  data = {
+    members: [...members].sort((a, b) => a.localeCompare(b, 'ko')),
+    entries,
+    days,
+    holidaysKnown: Object.keys(holidays).some((d) => d.startsWith(y + '-')),
+  };
+  $('login').hidden = true;
+  $('app').hidden = false;
+  render();
+}
+
+async function load() {
+  if (!token) return;
+  const wanted = month;
+  try {
+    await show(wanted, await api({ action: 'month', month: wanted }));
+  } catch (err) {
+    if (err.message !== 'auth') toast('서버에 연결할 수 없습니다');
+  }
+}
+
+async function save(action, body, done) {
+  const wanted = body.date.slice(0, 7);
+  try {
+    await show(wanted, await api({ action, ...body }));
+    toast(done);
+  } catch (err) {
+    if (err.message !== 'auth') toast('저장하지 못했습니다. 다시 시도해 주세요');
+  }
+}
+
+function showLogin(message = '') {
+  token = '';
+  localStorage.removeItem('token');
+  if ($('sheet').open) $('sheet').close();
+  $('app').hidden = true;
+  $('login').hidden = false;
+  $('loginMsg').textContent = message;
+}
+
+const LOGIN_ERRORS = {
+  wrong: '비밀번호가 틀렸습니다',
+  locked: '여러 번 틀렸습니다. 10분 뒤에 다시 해 주세요',
+  setup: '구글 시트의 설정 탭에 비밀번호를 넣어 주세요',
+};
+
+$('login').onsubmit = async (e) => {
+  e.preventDefault();
+  $('enter').disabled = true;
+  $('loginMsg').textContent = '';
+  try {
+    ({ token } = await api({ action: 'login', password: $('password').value }));
+    localStorage.setItem('token', token);
+    $('password').value = '';
+    await load();
+  } catch (err) {
+    $('loginMsg').textContent = LOGIN_ERRORS[err.message] || '서버에 연결할 수 없습니다';
+  }
+  $('enter').disabled = false;
+};
+
+const LABEL = { off: '휴무', house: '근무' };
+const entriesOn = (date) => data.entries.filter((e) => e.date === date);
+const namesOn = (date, type) => entriesOn(date).filter((e) => e.type === type).map((e) => e.name);
+const typeOf = (date, name) => entriesOn(date).find((e) => e.name === name)?.type;
+// 공휴일 휴무는 주말 휴무로 센다.
+const isWeekend = (d) => d.weekday === 0 || d.weekday === 6 || !!d.holiday;
+function countsFor(name) {
+  const mine = data.entries.filter((e) => e.name === name);
+  const off = mine.filter((e) => e.type === 'off');
+  const weekend = off.filter((e) => isWeekend(data.days.find((d) => d.date === e.date))).length;
+  return { house: mine.length - off.length, weekday: off.length - weekend, weekend };
+}
+
+function fillNames(select, value) {
+  select.replaceChildren(el('option', { value: '', textContent: '이름을 선택하세요' }),
+    ...data.members.map((n) => el('option', { value: n, textContent: n })));
+  select.value = data.members.includes(value) ? value : '';
+}
+
+function stat(type, label, value) {
+  return el('div', { className: 'stat ' + type }, el('small', { textContent: label }), el('b', { textContent: `${value}일` }));
+}
+
+function render() {
+  const [y, m] = month.split('-').map(Number);
+  $('title').textContent = `${y}년 ${m}월 근무표`;
+  fillNames($('me'), me);
+
+  if (data.members.includes(me)) {
+    const c = countsFor(me);
+    $('stats').replaceChildren(stat('house', '근무', c.house), stat('off', '평일 휴무', c.weekday), stat('off', '주말 휴무', c.weekend));
+  } else {
+    $('stats').replaceChildren();
+  }
+
+  const heads = [1, 2, 3, 4, 5, 6, 0].map((w) =>
+    el('div', { className: 'dow' + (w === 6 ? ' sat' : w === 0 ? ' sun' : ''), textContent: DOW[w] }));
+  const blanks = Array.from({ length: (data.days[0].weekday + 6) % 7 }, () => el('div'));
+  const cells = data.days.map((d) => {
+    const offs = namesOn(d.date, 'off').length;
+    const houses = namesOn(d.date, 'house').length;
+    const mine = typeOf(d.date, me);
+    const cls = ['day'];
+    if (mine) cls.push('mine-' + mine);
+    if (d.date === today) cls.push('today');
+    const color = d.weekday === 0 || d.holiday ? ' sun' : d.weekday === 6 ? ' sat' : '';
+    const button = el('button', { className: cls.join(' ') },
+      el('span', { className: 'num' + color, textContent: Number(d.date.slice(8)) }),
+      el('span', { className: 'tag' + (d.holiday ? ' sun' : ''), textContent: d.holiday }),
+      el('span', { className: 'cnt house', textContent: houses ? `${LABEL.house} ${houses}` : '' }),
+      el('span', { className: 'cnt off', textContent: offs ? `${LABEL.off} ${offs}` : '' }));
+    button.dataset.date = d.date;
+    button.setAttribute('aria-label', `${m}월 ${Number(d.date.slice(8))}일, ${d.holiday ? d.holiday + ', ' : ''}근무 ${houses}명, 휴무 ${offs}명${mine ? `, 내 ${LABEL[mine]}` : ''}`);
+    button.onclick = () => openDay(d.date);
+    return button;
+  });
+  $('grid').replaceChildren(...heads, ...blanks, ...cells);
+  $('noHoliday').hidden = data.holidaysKnown;
+
+  $('list').replaceChildren(...data.members.map((name) => {
+    const c = countsFor(name);
+    return el('div', { className: 'row' + (name === me ? ' me' : '') },
+      el('span', { textContent: name }),
+      el('span', { textContent: `근무 ${c.house} · 평일휴무 ${c.weekday} · 주말휴무 ${c.weekend}` }));
+  }));
+
+  if (openDate) renderDay();
+}
+
+function openDay(date) {
+  openDate = date;
+  const d = data.days.find((x) => x.date === date);
+  fillNames($('who'), me);
+  renderDay();
+  $('sheet').showModal();
+}
+
+function renderDay() {
+  const d = data.days.find((x) => x.date === openDate);
+  if (!d) return;
+  const entries = entriesOn(d.date);
+  const who = $('who').value;
+  const joined = typeOf(d.date, who);
+  const offs = namesOn(d.date, 'off').length;
+
+  $('dayTitle').textContent = `${Number(d.date.slice(5, 7))}월 ${Number(d.date.slice(8))}일 (${DOW[d.weekday]})`;
+  $('dayInfo').textContent = `${d.holiday ? d.holiday + ' · ' : ''}근무 ${entries.length - offs}명 · 휴무 ${offs}명`;
+  $('chips').replaceChildren(...(entries.length
+    ? entries.map(({ name, type }) => el('button', {
+      className: [type, name === who ? 'sel' : ''].join(' '),
+      textContent: `${name} · ${LABEL[type]}`,
+      onclick: () => { $('who').value = name; selectName(name); },
+    }))
+    : [el('span', { textContent: '아직 신청한 사람이 없습니다' })]));
+
+  const action = $('action');
+  action.disabled = !who;
+  action.className = joined ? 'cancel' : '';
+  action.textContent = !who ? '이름을 선택하세요' : joined ? `${who} ${LABEL[joined]} 취소` : `${who} 휴무 등록`;
+  const house = $('house');
+  house.hidden = !who || !!joined;
+  house.disabled = false;
+  house.textContent = `${who} 근무 등록`;
+}
+
+// 어디서 이름을 고르든 달력과 개수는 그 사람 기준이 된다.
+function selectName(name) {
+  me = name;
+  localStorage.setItem('me', name);
+  render();
+}
+
+$('me').onchange = (e) => selectName(e.target.value);
+$('who').onchange = (e) => (e.target.value ? selectName(e.target.value) : renderDay());
+async function submit(method, type) {
+  $('action').disabled = $('house').disabled = true;
+  await save(method === 'DELETE' ? 'remove' : 'add', { date: openDate, name: $('who').value, type }, method === 'DELETE' ? '취소했습니다' : `${LABEL[type]} 등록했습니다`);
+  renderDay();
+}
+$('action').onclick = () => submit(typeOf(openDate, $('who').value) ? 'DELETE' : 'POST', 'off');
+$('house').onclick = () => submit('POST', 'house');
+$('close').onclick = () => $('sheet').close();
+$('sheet').onclose = () => { openDate = null; document.body.append($('msg')); };
+$('sheet').onclick = (e) => { if (e.target === $('sheet') && e.clientY < $('sheet').getBoundingClientRect().top) $('sheet').close(); };
+
+function move(step) {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(y, m - 1 + step, 1);
+  month = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+  load();
+}
+$('prev').onclick = () => move(-1);
+$('next').onclick = () => move(1);
+
+for (const [tab, panel] of [['tabCal', 'calendar'], ['tabList', 'list']]) {
+  $(tab).onclick = () => {
+    $('calendar').hidden = panel !== 'calendar';
+    $('list').hidden = panel !== 'list';
+    $('tabCal').setAttribute('aria-selected', panel === 'calendar');
+    $('tabList').setAttribute('aria-selected', panel === 'list');
+  };
+}
+
+// 다른 사람이 등록한 내용을 반영한다. 이름 목록을 고르는 중에는 건드리지 않는다.
+setInterval(() => { if (!document.hidden && document.activeElement?.tagName !== 'SELECT') load(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+if (!API_URL) showLogin('아직 준비 중입니다');
+else if (token) load();
+else showLogin();
+</script>
+</body>
+</html>

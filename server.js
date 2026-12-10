@@ -9,8 +9,8 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 3000);
 
-// 공휴일. 새 해나 임시공휴일은 holidays.json 에 추가하고 서버를 다시 켠다.
-const holidays = require('./holidays.json');
+// 공휴일. 새 해나 임시공휴일은 docs/holidays.json 에 추가하고 서버를 다시 켠다.
+const holidays = require('./docs/holidays.json');
 const holidayYears = new Set(Object.keys(holidays).map((d) => d.slice(0, 4)));
 
 const rosterFile = path.join(DATA, 'roster.json');
